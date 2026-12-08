@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ChangeEvent } from "react";
 import useSWR from "swr";
 import { BMNAssetTable } from "@/components/assets/BMNAssetTable";
 import { BMNLabelPreviewDialog } from "@/components/assets/BMNLabelPreviewDialog";
@@ -106,6 +106,63 @@ export default function PrintLabelBMN() {
   const [generationStatus, setGenerationStatus] = useState("");
   const [pdfUrl, setPdfUrl] = useState("");
   const [previewOpen, setPreviewOpen] = useState(false);
+  const [isScanningPhoto, setIsScanningPhoto] = useState(false);
+  const [scanStatus, setScanStatus] = useState("");
+  const photoInputRef = useRef<HTMLInputElement>(null);
+
+  const handlePhotoScan = async (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.currentTarget.files?.[0];
+    event.currentTarget.value = "";
+    if (!file) return;
+
+    if (!file.type.startsWith("image/")) {
+      setScanStatus("Pilih file foto dengan format gambar.");
+      return;
+    }
+    if (file.size > 15 * 1024 * 1024) {
+      setScanStatus("Ukuran foto maksimal 15 MB.");
+      return;
+    }
+
+    setIsScanningPhoto(true);
+    setScanStatus("Menyiapkan pemindaian teks...");
+    try {
+      const { createWorker } = await import("tesseract.js");
+      const worker = await createWorker("ind+eng", undefined, {
+        logger: ({ status, progress }) => {
+          if (status === "recognizing text") {
+            setScanStatus(`Memindai teks dari foto... ${Math.round(progress * 100)}%`);
+          } else if (status.startsWith("loading")) {
+            setScanStatus("Menyiapkan mesin pemindai teks...");
+          }
+        },
+      });
+
+      try {
+        const { data } = await worker.recognize(file);
+        const recognizedText = data.text
+          .split(/\r?\n/)
+          .map((line) => line.replace(/\s+/g, " ").trim())
+          .filter(Boolean)
+          .join(" ");
+
+        if (!recognizedText) {
+          setScanStatus("Teks tidak ditemukan. Coba foto yang lebih jelas.");
+          return;
+        }
+
+        setSearch(recognizedText);
+        setPage(1);
+        setScanStatus("Teks dari foto sudah dimasukkan ke pencarian.");
+      } finally {
+        await worker.terminate();
+      }
+    } catch {
+      setScanStatus("Pemindaian gagal. Coba gunakan foto yang lebih jelas.");
+    } finally {
+      setIsScanningPhoto(false);
+    }
+  };
 
   useEffect(() => {
     if (!pdfUrl) return;
@@ -335,25 +392,52 @@ export default function PrintLabelBMN() {
                 </div>
               </div>
 
-              <div className="mt-4 grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
-                <label className="sm:col-span-2 xl:col-span-1">
-                  <span className="sr-only">Cari aset</span>
+              <div className="mt-4 grid gap-2 sm:grid-cols-2 xl:grid-cols-5">
+                <div className="flex min-w-0 gap-2 sm:col-span-2 xl:col-span-2">
+                  <label className="min-w-0 flex-1">
+                    <span className="sr-only">Cari aset</span>
+                    <input
+                      type="search"
+                      value={search}
+                      onChange={(event) => {
+                        setSearch(event.target.value);
+                        setPage(1);
+                      }}
+                      placeholder="Cari nama, kode, NUP, register..."
+                      aria-label="Cari aset berdasarkan nama, kode barang, NUP, merk, tipe, atau kode register"
+                      className="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm outline-none transition placeholder:text-slate-400 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100"
+                    />
+                  </label>
                   <input
-                    type="search"
-                    value={search}
-                    onChange={(event) => {
-                      setSearch(event.target.value);
-                      setPage(1);
-                    }}
-                    placeholder="Cari nama, kode, NUP, register..."
-                    aria-label="Cari aset berdasarkan nama, kode barang, NUP, merk, tipe, atau kode register"
-                    className="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm outline-none transition placeholder:text-slate-400 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100"
+                    ref={photoInputRef}
+                    type="file"
+                    accept="image/*"
+                    capture="environment"
+                    onChange={handlePhotoScan}
+                    disabled={isScanningPhoto}
+                    aria-hidden="true"
+                    tabIndex={-1}
+                    className="sr-only"
                   />
-                </label>
+                  <button
+                    type="button"
+                    onClick={() => photoInputRef.current?.click()}
+                    disabled={isScanningPhoto}
+                    aria-label="Ambil atau pilih foto untuk membaca teks"
+                    className="shrink-0 rounded-lg border border-emerald-700 bg-white px-3 py-2.5 text-sm font-semibold text-emerald-800 transition hover:bg-emerald-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:ring-offset-2 disabled:cursor-wait disabled:opacity-60"
+                  >
+                    {isScanningPhoto ? "Memindai..." : "Scan foto"}
+                  </button>
+                </div>
                 <FilterSelect label="Jenis BMN" value={kindFilter} values={kinds} onChange={(value) => { setKindFilter(value); setPage(1); }} />
                 <FilterSelect label="Kondisi" value={conditionFilter} values={conditions} onChange={(value) => { setConditionFilter(value); setPage(1); }} />
                 <FilterSelect label="Status" value={statusFilter} values={statuses} onChange={(value) => { setStatusFilter(value); setPage(1); }} />
               </div>
+              {scanStatus && (
+                <p className="mt-2 text-xs text-slate-500" role="status" aria-live="polite">
+                  {scanStatus}
+                </p>
+              )}
             </div>
 
             <BMNAssetTable assets={visibleAssets} selectedIds={selectedIds} onToggle={toggleAsset} />

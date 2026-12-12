@@ -74,10 +74,11 @@ export function AppShell({
           </p>
           <nav className="mt-3 flex flex-col gap-1">
             <a
-              href="#pengaturan"
+              href="/pengaturan"
+              onClick={() => setPageLoading(true)}
               className="rounded-xl px-3 py-3 text-sm font-medium text-slate-500 hover:bg-white hover:text-[#176e4f]"
             >
-              ⚙ <span className="ml-3">Pengaturan</span>
+              Pengaturan Peran
             </a>
             <a
               href="#bantuan"
@@ -120,15 +121,13 @@ export function AppShell({
               
             </div>
             <div className="flex items-center gap-3">
-              <div className="flex items-center gap-2 border-l border-slate-200 pl-3">
-                <div className="flex size-10 items-center justify-center rounded-full bg-[#f0c5b9] text-xl">
-                  A
-                </div>
-                <div className="hidden sm:block">
-                  <p className="text-sm font-bold">Administrator</p>
-                  <p className="text-xs text-slate-400">admin@dbr.go.id</p>
-                </div>
-              </div>
+              <a
+                href="/pengaturan"
+                onClick={() => setPageLoading(true)}
+                className="rounded-xl bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground transition hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+              >
+                Pengaturan Peran
+              </a>
             </div>
           </header>
           <main className="min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain">{children}</main>

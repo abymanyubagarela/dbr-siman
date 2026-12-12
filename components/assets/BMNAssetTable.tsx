@@ -47,7 +47,7 @@ export function BMNAssetTable({ assets, selectedIds, onToggle }: BMNAssetTablePr
                   />
                 </td>
                 <td className="max-w-64 px-4 py-3 align-top">
-                  <p className="font-semibold text-slate-900">{asset.nama_barang || "Nama barang belum diisi"}</p>
+                  <p className="whitespace-normal break-words font-semibold text-slate-900">{asset.nama_barang || "Nama barang belum diisi"}</p>
                   {(asset.merk || asset.tipe) && (
                     <p className="mt-0.5 truncate text-xs text-slate-500" title={[asset.merk, asset.tipe].filter(Boolean).join(" ")}>
                       {[asset.merk, asset.tipe].filter(Boolean).join(" · ")}
